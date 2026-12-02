@@ -1,44 +1,58 @@
 # Design Choices and Patterns
 
-This document explains the technical choices and design patterns implemented in
-the codebase.
+This document gives the technical choices and the design patterns in the code.
 
-## CLI Framework: Cobra & Viper
+## CLI Framework: Cobra and Viper
 
-We use **Cobra** for command structure and **Viper** for configuration
-management.
+The agent uses **Cobra** for the command structure and **Viper** for the
+configuration file.
 
-* **Why?**: This is the standard in the Go ecosystem (used by Kubernetes,
-    Hugo, GitHub CLI). It provides a robust way to handle flags, config files,
-    and environment variables seamlessly.
-* **Pattern**: Commands are defined in the `cmd/` package, keeping `main.go`
-    minimal.
+* **Why**: Many Go projects use these libraries (for example, Kubernetes, Hugo,
+    and GitHub CLI). They give a standard way to read flags and configuration
+    files.
+* **Pattern**: The `cmd/` package contains the commands. The `main.go` file is
+    very small. Only the `cmd` package reads configuration keys.
 
 ## HTTP Client: Resty
 
-We use **Resty** for HTTP communication.
+The agent uses **Resty** for HTTP requests to the server.
 
-* **Why?**: It simplifies common tasks like JSON marshaling/unmarshaling,
-    setting headers, and handling retries. It reduces boilerplate code compared
-    to the standard `net/http` library.
+* **Why**: Resty encodes and decodes JSON and sets the headers on each request.
+    Thus, the agent has less code than with the standard `net/http` library.
+* **Pattern**: The `server` package contains all requests to the server. It
+    gets the server version one time for each command.
 
-## Parsing Strategy: Regex vs. Libraries
+## Parsing Strategy: Regular Expressions
 
-The agent parses `dnf` output using Regular Expressions.
+The agent reads the `dnf` output with regular expressions.
 
-* **Why not use `libdnf`?**: Using C bindings (cgo) for `libdnf` would
-    complicate the build process and cross-compilation. Parsing the CLI output
-    allows the agent to be a static Go binary that works across different
-    RPM-based distributions without dependency hell.
-* **Trade-off**: This makes the agent sensitive to changes in DNF's output
-    format, but provides greater portability.
+* **Why not `libdnf`**: A connection to `libdnf` uses C bindings (cgo). This
+    makes the build and cross-compilation more difficult. When the agent reads
+    the CLI output, it can be a static Go binary. This binary operates on
+    different RPM-based distributions, without more dependencies.
+* **Trade-off**: A change to the DNF output format can stop the parser. Tests
+    with real DNF output find these problems.
+* **Locale**: The agent finds the fields by their English labels (for example,
+    `Begin time`). Thus, the agent runs `dnf` with `LC_ALL=C`, so that a
+    different system language does not change the labels.
+
+## Server Compatibility
+
+Some features are necessary for a minimum server version. The `server` package
+has a constant for each of these versions. The agent compares the server version
+with the constant before it uses the feature.
+
+| Feature | Minimum server version |
+| :--- | :--- |
+| Restart status in the execution report | 1.8.0 |
+| API key authentication | 1.14.0 |
+| Replacement of stored transactions (`--force`) | 1.38.0 |
 
 ## Error Handling
 
-The application follows Go's explicit error handling pattern but adds context.
+The agent uses the standard Go error pattern and adds context to each error.
 
-* **Pattern**: Errors are propagated up the stack and logged at the top level
-    (usually in the `Run` function of the Cobra command).
-* **User Feedback**: We distinguish between "system errors" (stack traces,
-    debug logs) and "user errors" (configuration issues), presenting the latter
-    with clear, colored messages.
+* **Pattern**: Each function returns its errors to the caller. The `Run`
+    function of the Cobra command shows the error and stops the command.
+* **User feedback**: The agent shows errors in red with a `✗` symbol, and
+    warnings in yellow with a `⚠` symbol. A warning does not stop the command.

@@ -1,67 +1,78 @@
 # Getting Started with Txlog Agent
 
-This tutorial will guide you through the process of installing, configuring, and
-running the Txlog Agent for the first time. By the end of this guide, you will
-have a working agent syncing your system's RPM transaction history to a central
-Txlog Server.
+This tutorial shows how to install, configure, and run the Txlog Agent for the
+first time. At the end, the agent sends the RPM transaction history of your
+system to a central Txlog Server.
 
 ## Prerequisites
 
-Before you begin, ensure you have:
+Before you start, make sure that you have:
 
-1. **A Linux system using DNF**: RHEL 8 or later, or a compatible distribution
-   (e.g., Fedora, CentOS Stream, AlmaLinux, Rocky Linux).
+1. **A Linux system that uses DNF**: RHEL 8 or later, or a compatible
+   distribution (for example, Fedora, CentOS Stream, AlmaLinux, Rocky Linux).
 2. **Root or sudo access** to the system.
-3. **A running Txlog Server** instance (you will need its URL).
-    * *Note: If you don't have a server yet, ask your team lead for the
-        `https://...` endpoint.*
+3. **A Txlog Server** that operates, and its URL.
+    * If you do not have a server, ask your team lead for the URL.
 
 ## Step 1: Install the Agent
 
-First, we need to add the repository and install the package. Open your terminal
-and run:
+1. Add the Txlog repository:
 
-```bash
-# Add the repository
-sudo dnf localinstall -y https://rpm.rda.run/repo.rpm
+    ```bash
+    sudo dnf localinstall -y https://rpm.rda.run/repo.rpm
+    ```
 
-# Install the txlog agent
-sudo dnf install -y txlog
-```
+2. Install the agent:
 
-You can verify the installation by checking the version:
+    ```bash
+    sudo dnf install -y txlog
+    ```
 
-```bash
-txlog version
-```
+3. Show the agent version:
 
-You should see output similar to: `txlog version 1.2.3 ...`
+    ```bash
+    sudo txlog version
+    ```
+
+    The output is similar to this:
+
+    ```text
+    ============================================================
+    📦 Txlog Agent:  v1.21.0
+    🖥️ Txlog Server: unknown
+    ============================================================
+    ```
+
+    The server version is `unknown` because the agent does not have the server
+    URL yet.
+
+The configuration file contains credentials. Only the root user can read it.
+Thus, you must use `sudo` for all `txlog` commands.
 
 ## Step 2: Configure the Agent
 
-The agent needs to know where to send the data. The configuration file is
-located at `/etc/txlog.yaml`.
+The configuration file is `/etc/txlog.yaml`.
 
-1. Open the file with your preferred editor (e.g., `nano` or `vi`):
+1. Open the file in a text editor:
 
     ```bash
     sudo nano /etc/txlog.yaml
     ```
 
-2. Locate the `server` section. It will look something like this:
+2. Find the `server` section:
 
     ```yaml
     server:
-      url: https://txlog-server.example.com:8080
-      # api_key: ...
+      url: https://localhost:8080
+      # api_key: txlog_your_api_key_here
     ```
 
-3. **Update the URL** to point to your actual Txlog Server.
+3. Set `url` to the URL of your Txlog Server.
 
-4. (Optional) If your server requires authentication, uncomment and set the
-    `api_key` or `username`/`password`.
+4. If your server uses authentication, remove the `#` from the `api_key` line.
+    Then set your API key. Alternatively, set `username` and `password`.
 
-    *Example with API Key:*
+    Example with an API key:
 
     ```yaml
     server:
@@ -69,47 +80,53 @@ located at `/etc/txlog.yaml`.
       api_key: txlog_prod_123456
     ```
 
-5. Save and exit the file.
+5. Save the file.
 
-## Step 3: Sync Your First Transactions
+## Step 3: Send Your Transactions
 
-Now that the agent is configured, let's send your current RPM history to the
-server.
+1. Run the `build` command:
 
-Run the `build` command:
+    ```bash
+    sudo txlog build
+    ```
 
-```bash
-txlog build
-```
+    The agent reads the local DNF history. Then it sends to the server each
+    transaction that the server does not have.
 
-**What happens next?**
-The agent will read your local DNF history database, compile the transaction
-logs, and upload them to the configured server.
+2. Read the summary at the end of the output. A successful build shows one of
+    these lines:
 
-If successful, you will see output indicating the synchronization status.
+    ```text
+    ✓ Build completed successfully!
+    ℹ Build completed - all transactions already synced
+    ```
 
 ## Step 4: Verify the Data
 
-To ensure everything is in sync, use the `verify` command. This checks if your
-local state matches what the server has recorded.
+1. Run the `verify` command:
 
-```bash
-txlog verify
-```
+    ```bash
+    sudo txlog verify
+    ```
 
-* **Success**: If the output is clean or says "All transactions verified",
-    you are good to go!
-* **Failure**: If it lists missing transactions, run `txlog build` again to
-    sync them.
-* **Items that differ**: If it reports packages missing *and* extra on the same
-    transaction, the data is already on the server but was recorded differently,
-    usually by an older agent. Run `txlog build --force` to overwrite it.
+    The agent compares the local history with the data on the server.
+
+2. Read the result:
+
+    * **`✓ Data integrity verified successfully!`**: The data is correct. No
+        more steps are necessary.
+    * **A transaction "exists locally but not on server"**: Run
+        `sudo txlog build` again.
+    * **A transaction has missing and extra packages**: The server has the
+        transaction, but an older agent recorded it differently. Run
+        `sudo txlog build --force` to replace it.
+
+For more information, see
+[How to Verify Data Integrity](../how-to/verify_data_integrity.md).
 
 ## Next Steps
 
-Congratulations! You have successfully set up the Txlog Agent.
-
-* Check out the **How-to Guides** to learn about configuring authentication
-    or running in CI/CD.
-* Read the **Explanation** section to understand how the agent ensures data
-    integrity.
+* Read the **How-to Guides** to configure authentication or to run the agent in
+    CI/CD.
+* Read the **Explanation** section to learn how the agent keeps the data
+    correct.

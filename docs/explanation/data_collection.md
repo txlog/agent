@@ -1,45 +1,57 @@
 # Data Collection Explanation
 
-This document explains what data the txlog agent collects and why.
+This document gives the data that the Txlog Agent collects, and the reasons.
 
-## What We Collect
+## Collected Data
 
 ### System Identification
 
-- **Machine ID**: Read from `/etc/machine-id`. This persistent identifier allows tracking the same server across reinstalls and hostname changes.
-- **Hostname**: The hostname reported by the kernel. Used for human-friendly server identification.
+- **Machine ID**: The agent reads it from `/etc/machine-id`. This identifier
+  does not change when the hostname changes. Thus, the server can identify the
+  same machine over time.
+- **Hostname**: The hostname that the kernel reports. It gives a name that
+  people can read.
 
 ### Package Data
 
-- **Transaction History**: All DNF transactions including:
-  - Transaction ID and timestamp
-  - User who executed the command
-  - Command line used
-  - Packages affected (name, version, architecture, action)
-  - Scriptlet output from package installation
+- **Transaction history**: All DNF transactions. For each transaction:
+  - The transaction ID, the start time, and the end time.
+  - The user that started the transaction, and the return code.
+  - The command line and the comment.
+  - The actions and the number of changed packages.
+  - The packages: action, name, epoch, version, release, architecture,
+    repository, and the repository that the package came from.
+  - The scriptlet output (the messages from the package scripts).
 
 ### System State
 
-- **OS Information**: Pretty name from `/etc/os-release`
-- **Restart Status**: Whether the system needs restarting after updates
-- **Agent Version**: For compatibility tracking
+The agent sends these items in the execution report of each `txlog build`:
 
-## Why We Collect It
+- **Operating system**: The `PRETTY_NAME` value from `/etc/os-release`.
+- **Restart status**: This tells if the system must restart after updates. The
+  agent gets it from `dnf needs-restarting -r`. Txlog Server 1.8.0 or later is
+  necessary. If the command does not give a clear answer, the agent shows a
+  warning and does not send the restart status.
+- **Agent version**: The server uses it to monitor compatibility.
 
-The txlog system is designed for:
+## Why the Agent Collects the Data
 
-- **Compliance Auditing**: Track who made changes and when
-- **Security Monitoring**: Identify outdated or vulnerable packages across the fleet
-- **Change Management**: Understand the history of system modifications
-- **Troubleshooting**: Correlate system issues with recent package changes
+The Txlog system helps with these tasks:
 
-## Privacy Considerations
+- **Compliance audits**: Find who made changes, and when.
+- **Security monitoring**: Find old or vulnerable packages on all servers.
+- **Change management**: Know the history of changes on each system.
+- **Troubleshooting**: Find the package changes that occurred before a
+  problem.
 
-The collected data may be considered personally identifiable information (PII) under certain regulations:
+## Privacy
 
-- Machine IDs can uniquely identify systems
-- Hostnames often contain organizational information
-- Command lines may reveal application names or configurations
-- Usernames identify individuals who made changes
+Some regulations can consider the collected data as personally identifiable
+information (PII):
 
-Organizations should review their data protection obligations before deploying txlog.
+- A machine ID identifies one system.
+- Hostnames often contain information about the organization.
+- Command lines can show application names or configurations.
+- Usernames identify the persons that made changes.
+
+Before you install the Txlog Agent, examine your data protection obligations.

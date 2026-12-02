@@ -1,16 +1,23 @@
 <!-- markdownlint-disable MD033 MD013 -->
 # Environment Variables Reference
 
-This document lists the environment variables that affect the Txlog Agent's
-behavior.
+This document gives the environment variables that change the behavior of the
+Txlog Agent.
 
 | Variable | Description | Values |
 | :--- | :--- | :--- |
-| `NO_COLOR` | Disables ANSI color output in the terminal. | Any non-empty string<br>(e.g., `1`, `true`). |
+| `NO_COLOR` | Disables colors in the output. | Any value that is not empty<br>(for example, `1` or `true`). |
+| `TERM` | If the value is `dumb`, the agent disables colors. | `dumb` |
+
+The agent also disables colors if the output does not go to a terminal (for
+example, to a file or to a pipe).
+
+The agent always runs `dnf` with `LC_ALL=C`. Your locale variables do not change
+how the agent reads the DNF output.
 
 ## Usage Example
 
 ```bash
-# Run build without color output
-NO_COLOR=1 txlog build
+# Run a build without colors
+sudo NO_COLOR=1 txlog build
 ```

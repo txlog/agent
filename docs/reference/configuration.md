@@ -1,39 +1,42 @@
 <!-- markdownlint-disable MD033 MD013 -->
 # Configuration File Reference
 
-This document details the configuration parameters for the Txlog Agent.
+This document gives the configuration parameters of the Txlog Agent.
 
-**File Location:** `/etc/txlog.yaml`
+**File Location:** `/etc/txlog.yaml` (you can change it with `--config`)
 **Format:** YAML
 
 ## Server Configuration (`server`)
 
-Parameters related to the connection with the central Txlog Server.
+Parameters for the connection to the Txlog Server.
 
 | Parameter | Type | Required | Description |
 | :--- | :--- | :--- | :--- |
-| `server.url` | string | **Yes** | The base URL of the Txlog Server<br>(e.g., `https://txlog.example.com`). |
-| `server.api_key` | string | No | API Key for authentication.<br>Requires Server version >= 1.14.0. |
-| `server.username` | string | No | Username for Basic Authentication. |
-| `server.password` | string | No | Password for Basic Authentication. |
+| `server.url` | string | **Yes** | The base URL of the Txlog Server<br>(for example, `https://txlog.example.com`). |
+| `server.api_key` | string | No | The API key for authentication.<br>Txlog Server 1.14.0 or later is necessary. Each command checks the server version first. |
+| `server.username` | string | No | The username for basic authentication. |
+| `server.password` | string | No | The password for basic authentication. |
+
+If you set `server.api_key` and `server.username`, the agent uses the API key
+only.
 
 ## Agent Configuration (`agent`)
 
-Parameters controlling the agent's internal behavior.
+Parameters for the behavior of the agent.
 
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `agent.check_version` | boolean | `true` | If `true`, checks for newer agent versions<br>on execution. |
+| `agent.check_version` | boolean | `true` | If `true`, `txlog version` looks for a newer agent version<br>at `https://txlog.rda.run/agent/version`. The other commands do not look. |
 
 ## Example Configuration
 
 ```yaml
 server:
   url: https://txlog.internal:8080
-  # Authentication (Choose one method)
-  # Method 1: API Key (Recommended)
+  # Authentication (use one method)
+  # Method 1: API key (recommended)
   api_key: "txlog_prod_..."
-  # Method 2: Basic Auth
+  # Method 2: Basic authentication
   # username: "admin"
   # password: "secure_password"
 

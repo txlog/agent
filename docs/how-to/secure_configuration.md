@@ -1,39 +1,45 @@
 # How to Secure the Configuration
 
-This guide explains how to protect the sensitive credentials stored in your
-`/etc/txlog.yaml` file.
+This guide shows how to protect the credentials in the `/etc/txlog.yaml` file.
 
-## Set File Permissions
+## Set the File Permissions
 
-Since the configuration file contains secrets (API keys or passwords), it should
-only be readable by the root user.
+The configuration file contains secrets (an API key or a password). Only the
+root user must read it.
 
-1. Open a terminal.
+The RPM package installs the file with the correct permissions. Use this
+procedure if you copied or edited the file in a different way.
 
-2. Change the file ownership to root (if not already):
+1. Set the owner of the file to root:
 
     ```bash
     sudo chown root:root /etc/txlog.yaml
     ```
 
-3. Set the permissions to `600` (read/write for owner only):
+2. Set the permissions to `600` (read and write for the owner only):
 
     ```bash
     sudo chmod 600 /etc/txlog.yaml
     ```
 
-## Verify Permissions
+## Do a Check of the Permissions
 
-Check the permissions to confirm they are correct:
+1. Show the permissions:
 
-```bash
-ls -l /etc/txlog.yaml
-```
+    ```bash
+    ls -l /etc/txlog.yaml
+    ```
 
-**Expected Output**:
+2. Compare the output with this example:
 
-```text
--rw------- 1 root root ... /etc/txlog.yaml
-```
+    ```text
+    -rw------- 1 root root ... /etc/txlog.yaml
+    ```
 
-If you see `-rw-r--r--` or similar, run the `chmod` command again.
+3. If the output shows `-rw-r--r--` or different permissions, do the
+    `chmod` step again.
+
+## Use HTTPS
+
+The agent sends the API key or the password with each request. Make sure that
+`server.url` starts with `https://`.

@@ -1,71 +1,104 @@
 # How to Verify Data Integrity
 
-This guide explains how to ensure that the transaction history on your local
-machine matches exactly what is stored on the Txlog Server.
+This guide shows how to compare the transaction history on your local machine
+with the data on the Txlog Server.
 
-## Run a Verification Check
+## Run a Verification
 
-To compare your local DNF history with the server's records, run:
+Run this command:
 
 ```bash
-txlog verify
+sudo txlog verify
 ```
+
+The command compares two things:
+
+* The transaction IDs in the local DNF history and on the server.
+* The packages of each transaction that the server has: action, name, epoch,
+    version, release, architecture, and repository.
+
+At the end, the command shows a summary and exits. The exit code is `0` if the
+data is correct, and `1` if there is a problem.
 
 ## Interpret the Results
 
-### Case 1: All Clear
+### Case 1: The Data Is Correct
 
-If the output says:
+The output shows:
 
 ```text
-All transactions verified
+✓ Data integrity verified successfully!
+All local transactions and items are properly replicated on the server.
 ```
 
-Then your data is perfectly in sync. No further action is needed.
+No more steps are necessary.
 
 ### Case 2: Missing Transactions
 
-If the output lists transactions that exist locally but not on the server:
+The output shows a line for each transaction that the server does not have:
 
 ```text
-Missing transactions: [100, 101, 102]
+  ✗ Transaction #100 exists locally but not on server
 ```
 
-**Action**: Run a build to sync the missing data:
+**Action**: Run a build to send the missing transactions:
 
 ```bash
-txlog build
+sudo txlog build
 ```
 
-### Case 3: Missing or Extra Items
+### Case 3: Missing or Extra Packages
 
-If the output lists packages that differ between a stored transaction and the
-local history:
+The output shows the packages that are different between the local history and
+the server:
 
 ```text
-✗ Transaction #49 is missing 34 package(s) on server
-⚠ Transaction #49 has 34 extra package(s) on server
+  ✗ Transaction #49 is missing 34 package(s) on server
+  ⚠ Transaction #49 has 34 extra package(s) on server
 ```
 
-Missing and extra counts that match, transaction after transaction, mean the
-same packages are recorded on both sides but described differently. That is the
-normal outcome of an agent upgrade that changed how package names are parsed.
+If the two counts are equal in each transaction, the server has the same
+packages, but they have a different description. An agent upgrade that changed
+how the agent reads package names causes this result.
 
-**Action**: Overwrite what the server stores:
+**Action**: Replace the data on the server:
 
 ```bash
-txlog build --force
+sudo txlog build --force
 ```
 
-A regular `txlog build` will not help here: the server already has these
-transactions, so it skips them. `--force` sends them anyway and the server
-replaces the stored item list. This requires Txlog Server 1.38.0 or later.
+A usual `txlog build` does not correct this problem. The server already has
+these transactions, so the build does not send them again. With `--force`, the
+build sends all transactions, and the server replaces their packages.
 
-### Case 4: Unexplained Mismatches
+Txlog Server 1.38.0 or later is necessary for `--force`. An older server cannot
+replace transactions. With an older server, the agent shows a warning, ignores
+`--force`, and sends only the missing transactions.
 
-If the differences do not line up with an agent upgrade, and the same package
-appears with genuinely different versions on each side, treat it as possible
-tampering with the local history:
+### Case 4: Transactions That the Agent Cannot Verify
 
-1. Check your local logs.
-2. Contact your system administrator if you suspect a security issue.
+The output shows an error for each transaction that the agent cannot read:
+
+```text
+  ✗ Could not get local details for transaction #12: exit status 1
+  ✗ Could not get server details for transaction #12: ...
+```
+
+The summary shows the number of these transactions in the `Could not verify`
+line.
+
+**Action**:
+
+1. Read the error for each transaction.
+2. Correct the cause (for example, a network problem or a server problem).
+3. Run `sudo txlog verify` again.
+
+### Case 5: Differences That an Upgrade Does Not Explain
+
+Sometimes the differences do not come from an agent upgrade. For example, the
+same package has a different version on each side. In this condition, the local
+history possibly has unauthorized changes.
+
+1. Examine the local logs.
+2. If you think that there is a security problem, speak to your system
+    administrator.

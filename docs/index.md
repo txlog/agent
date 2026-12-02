@@ -1,53 +1,55 @@
 # Txlog Agent Documentation
 
-Welcome to the documentation for the Txlog Agent. This agent compiles
-transactional data from your RPM-based system and sends it to a central server
-for monitoring and analytics.
+The Txlog Agent reads the DNF transaction history of an RPM-based system. It
+sends this data to a central Txlog Server, where you can monitor and analyze it.
 
-## 📚 Documentation Structure
+## Documentation Structure
 
-The documentation is organized into four sections:
+The documentation has four sections.
 
 ### 1. [Tutorials](tutorials/getting_started.md)
 
-*Learning-oriented lessons for beginners.*
+Lessons for new users.
 
-* **[Getting Started](tutorials/getting_started.md)**: A hands-on guide to
-    installing, configuring, and running the agent for the first time.
+* **[Getting Started](tutorials/getting_started.md)**: Install, configure, and
+    run the agent for the first time.
 
 ### 2. [How-to Guides](how-to/)
 
-*Task-oriented guides for specific goals.*
+Procedures for specific tasks.
 
-* **[Configure Authentication](how-to/configure_authentication.md)**: Set up
-    API Keys or Basic Auth.
-* **[Verify Data Integrity](how-to/verify_data_integrity.md)**: Ensure local
-    and server data match.
-* **[Run in CI/CD](how-to/run_in_cicd.md)**: Use the agent in automated
-    pipelines with `NO_COLOR`.
+* **[Configure Authentication](how-to/configure_authentication.md)**: Set an
+    API key or a username and password.
+* **[Verify Data Integrity](how-to/verify_data_integrity.md)**: Compare the
+    local history with the data on the server.
+* **[Run in CI/CD](how-to/run_in_cicd.md)**: Run the agent in automated
+    pipelines.
 * **[Secure Configuration](how-to/secure_configuration.md)**: Protect your
     credentials.
 
 ### 3. [Reference](reference/)
 
-*Information-oriented technical descriptions.*
+Technical descriptions.
 
 * **[CLI Commands](reference/cli_commands.md)**: `build`, `verify`,
     `version`.
-* **[Configuration](reference/configuration.md)**: `txlog.yaml` parameters.
-* **[Environment Variables](reference/environment_variables.md)**: `NO_COLOR`
-    and others.
+* **[Configuration](reference/configuration.md)**: The `txlog.yaml`
+    parameters.
+* **[Environment Variables](reference/environment_variables.md)**:
+    `NO_COLOR` and `TERM`.
 
 ### 4. [Explanation](explanation/)
 
-*Understanding-oriented background knowledge.*
+Background information.
 
 * **[Architecture Overview](explanation/architecture_overview.md)**: How the
     system works.
-* **[Data Synchronization](explanation/data_synchronization.md)**: The logic
-    behind the sync process.
-* **[Design Choices](explanation/design_choices.md)**: Why we chose Go,
-    Cobra, and Regex.
+* **[Data Collection](explanation/data_collection.md)**: The data that the
+    agent collects, and why.
+* **[Data Synchronization](explanation/data_synchronization.md)**: How the
+    agent synchronizes data with the server.
+* **[Design Choices](explanation/design_choices.md)**: Why the agent uses Go,
+    Cobra, and regular expressions.
 
 ---
 
