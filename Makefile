@@ -35,7 +35,7 @@ build:
 .PHONY: man
 man:
 	@rm -f man/txlog.1.gz
-	@pandoc man/txlog.1.md -s -t man -o man/txlog.1 --metadata footer="txlog $(VERSION)" --metadata date="$(shell date '+%B %d, %Y')"
+	@pandoc man/txlog.1.md -f markdown-smart -s -t man -o man/txlog.1 --metadata footer="txlog $(VERSION)" --metadata date="$(shell date '+%B %d, %Y')"
 	@gzip man/txlog.1
 	@man -l man/txlog.1.gz
 
