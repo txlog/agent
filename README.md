@@ -85,7 +85,7 @@ The txlog agent collects the following data for inventory and tracking purposes:
 ### Collected Data
 
 - **Machine ID**: Unique identifier from `/etc/machine-id` (persistent across reboots)
-- **Hostname**: System hostname via `hostname` command
+- **Hostname**: System hostname, as reported by the kernel
 - **Package Information**: Names, versions, and installation dates of packages
 - **Transaction Data**: DNF history including command lines, users, and timestamps
 - **System Information**: Operating system name and version from `/etc/os-release`

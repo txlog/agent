@@ -7,7 +7,7 @@ This document explains what data the txlog agent collects and why.
 ### System Identification
 
 - **Machine ID**: Read from `/etc/machine-id`. This persistent identifier allows tracking the same server across reinstalls and hostname changes.
-- **Hostname**: Obtained via the `hostname` command. Used for human-friendly server identification.
+- **Hostname**: The hostname reported by the kernel. Used for human-friendly server identification.
 
 ### Package Data
 
