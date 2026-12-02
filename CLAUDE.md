@@ -1,7 +1,7 @@
 # Txlog Agent
 
-Go CLI for RHEL-family hosts. It reads the DNF/YUM transaction history and sends
-it to a Txlog server.
+Go CLI for RHEL 8+ hosts (EL7 and yum are not supported). It reads the DNF
+transaction history and sends it to a Txlog server.
 
 Main flow, `txlog build`: fetch the IDs the server has, parse the local history,
 send what is missing (or everything with `--force`), then report the execution.
@@ -22,14 +22,13 @@ go run main.go build --config /path/to/txlog.yaml
 
 ## Layout
 
-Dependencies point one way: `host` <- `dnf` <- `server` <- `cmd`.
+Dependencies point one way: `host` and `dnf` <- `server` <- `cmd`.
 
 - `host/`: machine identity (`/etc/machine-id`, hostname) and `/etc/os-release`.
 - `dnf/`: everything read from the package manager: `History()`
   (`history list`), `Info(entry)` (`history info`), NEVRA splitting, dates,
-  `NeedsRestarting()`. It picks `yum` or `dnf` from the OS version and runs it
-  with `LC_ALL=C`, because the output is parsed by its English labels. Run the
-  package manager only through this package.
+  `NeedsRestarting()`. It runs dnf with `LC_ALL=C`, because the output is
+  parsed by its English labels. Run dnf only through this package.
 - `server/`: the Txlog server API client: auth (API key preferred over basic
   auth), status checks, the server version (fetched once), the JSON sent.
 - `cmd/`: Cobra commands and terminal output only. `initConfig()` in
@@ -42,9 +41,9 @@ Dependencies point one way: `host` <- `dnf` <- `server` <- `cmd`.
   server 1.14.0 or later, checked at startup in `initConfig()`.
 - Transaction IDs stay `int` from parsing to `exec.Command`, so no free text
   reaches the command line.
-- `cmd/version.go` runs `dnf check-update` directly, on purpose: it pairs with
-  the `sudo dnf update txlog` hint printed next to it.
 - Parsers are tested on real command output (`dnf/dnf_test.go`); the server
   client against `httptest` (`server/server_test.go`), including the JSON
   contract.
+- `cmd/version.go` runs `dnf check-update` directly, on purpose: it pairs with
+  the `sudo dnf update txlog` hint printed next to it.
 - Markdown must pass markdownlint; follow `.editorconfig`.

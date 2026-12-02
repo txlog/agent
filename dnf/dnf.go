@@ -1,4 +1,4 @@
-// Package dnf reads the transaction history of the system package manager.
+// Package dnf reads the transaction history of dnf.
 package dnf
 
 import (
@@ -8,11 +8,9 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/itlightning/dateparse"
-	"github.com/txlog/agent/host"
 )
 
 // Entry is one line of 'dnf history list'.
@@ -60,39 +58,16 @@ var (
 	rePackageLine = regexp.MustCompile(`^\s*(?:\*\*\s+)?(Reason Change|\w+)\s+(\S+)\s+(@@?)(\S+)\s*$`)
 )
 
-// binary is yum or dnf, whichever this release uses.
-var binary = sync.OnceValues(func() (string, error) {
-	name := "yum"
-	// RHEL/CentOS 8 and later ship dnf.
-	release, _ := host.OSRelease()
-	major, _, _ := strings.Cut(release["VERSION_ID"], ".")
-	if version, err := strconv.Atoi(major); err == nil && version >= 8 {
-		name = "dnf"
-	}
-	if _, err := exec.LookPath(name); err != nil {
-		return "", fmt.Errorf("%s is not installed", name)
-	}
-	return name, nil
-})
-
-// command runs the package manager in the C locale: its output is parsed by
-// its English labels and dates.
-func command(args ...string) (*exec.Cmd, error) {
-	name, err := binary()
-	if err != nil {
-		return nil, err
-	}
-	cmd := exec.Command(name, args...)
+// command runs dnf in the C locale: its output is parsed by its English
+// labels and dates.
+func command(args ...string) *exec.Cmd {
+	cmd := exec.Command("dnf", args...)
 	cmd.Env = append(os.Environ(), "LC_ALL=C")
-	return cmd, nil
+	return cmd
 }
 
 func run(args ...string) (string, error) {
-	cmd, err := command(args...)
-	if err != nil {
-		return "", err
-	}
-	out, err := cmd.Output()
+	out, err := command(args...).Output()
 	return string(out), err
 }
 
@@ -221,11 +196,7 @@ func splitNEVRA(nevra string) (name, version, release, epoch, arch string) {
 // the exit status is 1 both when a reboot is needed and when the plugin is
 // missing.
 func NeedsRestarting() (bool, string, error) {
-	cmd, err := command("needs-restarting", "-r")
-	if err != nil {
-		return false, "", err
-	}
-	out, _ := cmd.CombinedOutput()
+	out, _ := command("needs-restarting", "-r").CombinedOutput()
 	output := string(out)
 	switch {
 	case strings.Contains(output, "Reboot is required"):

@@ -11,7 +11,7 @@ This document explains what data the txlog agent collects and why.
 
 ### Package Data
 
-- **Transaction History**: All DNF/yum transactions including:
+- **Transaction History**: All DNF transactions including:
   - Transaction ID and timestamp
   - User who executed the command
   - Command line used

@@ -9,7 +9,8 @@ Txlog Server.
 
 Before you begin, ensure you have:
 
-1. **A Linux system using RPM/DNF** (e.g., Fedora, RHEL, CentOS, AlmaLinux).
+1. **A Linux system using DNF**: RHEL 8 or later, or a compatible distribution
+   (e.g., Fedora, CentOS Stream, AlmaLinux, Rocky Linux).
 2. **Root or sudo access** to the system.
 3. **A running Txlog Server** instance (you will need its URL).
     * *Note: If you don't have a server yet, ask your team lead for the
