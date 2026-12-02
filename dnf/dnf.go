@@ -217,13 +217,21 @@ func splitNEVRA(nevra string) (name, version, release, epoch, arch string) {
 }
 
 // NeedsRestarting asks 'needs-restarting -r' whether the host needs a reboot,
-// and returns its output as the reason.
-func NeedsRestarting() (bool, string) {
+// and returns its output as the reason. The answer is read from the output:
+// the exit status is 1 both when a reboot is needed and when the plugin is
+// missing.
+func NeedsRestarting() (bool, string, error) {
 	cmd, err := command("needs-restarting", "-r")
 	if err != nil {
-		return true, err.Error()
+		return false, "", err
 	}
-	// It exits 1 when a reboot is needed, so the exit status is no error.
 	out, _ := cmd.CombinedOutput()
-	return !strings.Contains(string(out), "Reboot should not be necessary"), string(out)
+	output := string(out)
+	switch {
+	case strings.Contains(output, "Reboot is required"):
+		return true, output, nil
+	case strings.Contains(output, "Reboot should not be necessary"):
+		return false, output, nil
+	}
+	return false, "", fmt.Errorf("needs-restarting gave no answer: %s", strings.TrimSpace(output))
 }

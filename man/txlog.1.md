@@ -214,7 +214,8 @@ The reboot detection helps administrators identify systems that require restart
 after package updates, particularly for kernel updates, systemd updates, or other
 critical system components. The agent sends both a boolean indicator of whether
 a reboot is needed and the detailed reason output from the needs-restarting
-command.
+command. If needs-restarting gives no answer (for example, the plugin is not
+installed), the agent prints a warning and sends no reboot status.
 
 **Note:** This feature is only active when the Txlog Server is running version
 1.8.0 or higher. The agent automatically detects the server version and enables

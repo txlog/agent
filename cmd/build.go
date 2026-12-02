@@ -115,8 +115,11 @@ func saveExecution(h host.Identity, e server.Execution) {
 		e.OS = release["PRETTY_NAME"]
 	}
 	if api.RequireVersion(server.MinVersionNeedsRestarting) == nil {
-		needsRestarting, reason := dnf.NeedsRestarting()
-		e.NeedsRestarting, e.RestartingReason = &needsRestarting, reason
+		if needsRestarting, reason, err := dnf.NeedsRestarting(); err == nil {
+			e.NeedsRestarting, e.RestartingReason = &needsRestarting, reason
+		} else {
+			color.Yellow("⚠ Warning: could not tell whether a reboot is needed: %v", err)
+		}
 	}
 	if err := api.SaveExecution(h, e); err != nil {
 		color.Yellow("⚠ Warning: failed to save execution report: %v", err)
