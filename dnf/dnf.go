@@ -3,6 +3,7 @@ package dnf
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
 	"regexp"
 	"strconv"
@@ -74,12 +75,24 @@ var binary = sync.OnceValues(func() (string, error) {
 	return name, nil
 })
 
-func run(args ...string) (string, error) {
+// command runs the package manager in the C locale: its output is parsed by
+// its English labels and dates.
+func command(args ...string) (*exec.Cmd, error) {
 	name, err := binary()
+	if err != nil {
+		return nil, err
+	}
+	cmd := exec.Command(name, args...)
+	cmd.Env = append(os.Environ(), "LC_ALL=C")
+	return cmd, nil
+}
+
+func run(args ...string) (string, error) {
+	cmd, err := command(args...)
 	if err != nil {
 		return "", err
 	}
-	out, err := exec.Command(name, args...).Output()
+	out, err := cmd.Output()
 	return string(out), err
 }
 
@@ -206,11 +219,11 @@ func splitNEVRA(nevra string) (name, version, release, epoch, arch string) {
 // NeedsRestarting asks 'needs-restarting -r' whether the host needs a reboot,
 // and returns its output as the reason.
 func NeedsRestarting() (bool, string) {
-	name, err := binary()
+	cmd, err := command("needs-restarting", "-r")
 	if err != nil {
 		return true, err.Error()
 	}
 	// It exits 1 when a reboot is needed, so the exit status is no error.
-	out, _ := exec.Command(name, "needs-restarting", "-r").CombinedOutput()
+	out, _ := cmd.CombinedOutput()
 	return !strings.Contains(string(out), "Reboot should not be necessary"), string(out)
 }
