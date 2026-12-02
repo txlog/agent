@@ -24,11 +24,12 @@
   </p>
 </p>
 
-This repository contains the code for the Agent, which compiles transactional
-data and sends it to a central server, enabling real-time monitoring and
-analytics. By aggregating and processing package history, the Agent provides
-actionable insights for system administrators to optimize their RPM-based
-systems.
+This repository contains the Txlog Agent. The agent reads the DNF transaction
+history of an RPM-based system and sends it to a central Txlog Server. The server
+uses the data for monitoring and analytics. System administrators can then see
+the package changes on all their systems.
+
+The agent operates on RHEL 8 or later, and on compatible distributions.
 
 ## Installation
 
@@ -39,40 +40,34 @@ sudo dnf install -y txlog
 
 ## Configuration
 
-You need to set your [Txlog Server](https://txlog.rda.run/docs/server) address
-on `/etc/txlog.yaml` file.
+Set the address of your [Txlog Server](https://txlog.rda.run/docs/server) in the
+`/etc/txlog.yaml` file:
 
 ```yaml
 server:
   url: https://txlog-server.example.com:8080
-  # If your server requires API key authentication,
-  # uncomment and configure the API key below
+  # If your server uses API key authentication,
+  # remove the "#" and set the API key
   # api_key: txlog_your_api_key_here
-  # If your server requires basic authentication,
-  # uncomment and configure username and password below
+  # If your server uses basic authentication,
+  # remove the "#" and set the username and the password
   # username: bob_tables
   # password: correct-horse-battery-staple
 ```
 
 > [!IMPORTANT]
-> **API Key Compatibility:** API key authentication requires Txlog
-> Server version 1.14.0 or higher. If you configure an API key, the agent will
-> automatically check the server version on startup and fail with a clear error
-> message if the server version is incompatible. To use API keys, ensure your
-> server is running version 1.14.0 or later, or use basic authentication
-> instead.
+> **API key compatibility:** API key authentication is available on Txlog Server
+> 1.14.0 or later. If you set an API key, each command first gets the server
+> version. If the server is older than 1.14.0, the command stops with an error.
+> In this condition, upgrade the server or use basic authentication.
 
-## Security Considerations
+## Security
 
-### Configuration File Security
+The `/etc/txlog.yaml` file contains the server URL and the credentials (an API
+key, or a username and a password). Only the root user must read this file.
 
-The `/etc/txlog.yaml` file contains sensitive information, such as the server
-URL and authentication credentials (API key or username/password). It is
-critical to protect this file from unauthorized access.
-
-It is strongly recommended to set the file permissions to `600` to ensure that
-only the root user can read and write the file. You can do this with the
-following command:
+The RPM package installs the file with permissions `600`. If you copied or
+edited the file in a different way, set the permissions again:
 
 ```bash
 sudo chmod 600 /etc/txlog.yaml
@@ -80,190 +75,85 @@ sudo chmod 600 /etc/txlog.yaml
 
 ## Data Collection and Privacy
 
-The txlog agent collects the following data for inventory and tracking purposes:
+The agent collects this data:
 
-### Collected Data
-
-- **Machine ID**: Unique identifier from `/etc/machine-id` (persistent across reboots)
-- **Hostname**: System hostname, as reported by the kernel
-- **Package Information**: Names, versions, and installation dates of packages
-- **Transaction Data**: DNF history including command lines, users, and timestamps
-- **System Information**: Operating system name and version from `/etc/os-release`
+- **Machine ID**: The unique identifier in `/etc/machine-id`. It does not
+  change when the system restarts.
+- **Hostname**: The system hostname that the kernel reports.
+- **Transaction data**: The DNF history. This includes the command lines, the
+  users, the times, and the changed packages (name, epoch, version, release,
+  architecture, and repository).
+- **System information**: The operating system name from `/etc/os-release`, and
+  if the system must restart after updates.
 
 ### Data Transmission
 
-All data is transmitted to your configured txlog server. Ensure you:
+The agent sends all data to the Txlog Server that you configure. Make sure that
+you:
 
-- Use HTTPS to encrypt data in transit
-- Protect your API keys and credentials
-- Configure appropriate retention policies on your server
+- Use HTTPS to encrypt the data.
+- Protect your API keys and credentials.
+- Set data retention policies on your server.
 
 ### Compliance
 
-Users in jurisdictions with data protection regulations (GDPR, CCPA, etc.) should ensure compliance with local laws when deploying txlog.
+Some jurisdictions have data protection regulations (for example, GDPR or CCPA).
+In these jurisdictions, make sure that your use of the agent obeys the local
+laws.
 
 ## Usage
 
-To compile and send all transaction info:
+All commands read `/etc/txlog.yaml`. Only the root user can read this file, so
+use `sudo`.
+
+To send the transactions to the server:
 
 ```bash
-txlog build
+sudo txlog build
 ```
 
-To verify data integrity between local DNF history and the server:
+To compare the local DNF history with the data on the server:
 
 ```bash
-txlog verify
+sudo txlog verify
 ```
 
-The verify command checks:
+The `verify` command finds:
 
-- Transactions that exist locally but not on the server
-- Transaction items (packages) integrity for all synced transactions
+- Transactions that are in the local history but not on the server.
+- Transactions that have different packages on the server.
+- Transactions that the agent cannot verify.
 
-If issues are detected, run `txlog build` to synchronize the missing data. When
-verify reports items that differ rather than transactions that are absent, run
-`txlog build --force`: the transactions are already on the server, so a regular
-build skips them, and only a forced build overwrites their item list.
+If the server does not have some transactions, run `sudo txlog build`.
 
-## MCP Server
+If the server has a transaction with different packages, run
+`sudo txlog build --force`. A usual build does not send a transaction that the
+server already has. With `--force`, the agent sends all transactions, and the
+server replaces them. Txlog Server 1.38.0 or later is necessary for `--force`.
 
-The agent can run as an MCP (Model Context Protocol) server, enabling LLMs like
-Claude to query your datacenter information.
-
-> [!IMPORTANT]
-> **Server Compatibility:** MCP functionality requires Txlog Server version
-> 1.19.0 or higher. The agent will automatically check the server version when
-> starting the MCP server and fail with a clear error message if the server
-> version is incompatible.
-
-### Starting the MCP Server
+To show the agent version and the server version:
 
 ```bash
-# Start in stdio mode (for Claude Desktop)
-txlog mcp serve
-
-# Start with SSE transport for web clients
-txlog mcp serve --transport sse --port 3000
+sudo txlog version
 ```
-
-### Available Tools
-
-| Tool | Description |
-| ---- | ----------- |
-| `list_assets` | List all datacenter servers with optional OS/version filters |
-| `get_asset_details` | Get server details by hostname or machine_id |
-| `list_transactions` | Get package transaction history for a server |
-| `get_transaction_details` | Get package changes in a specific transaction |
-| `get_restart_required` | List servers needing reboot after updates |
-| `search_package` | Find servers with a specific package installed |
-| `generate_executive_report` | Generate monthly executive report for management |
-
-### Claude Desktop Configuration
-
-Add the following to your `claude_desktop_config.json`:
-
-```json
-{
-  "mcpServers": {
-    "txlog": {
-      "command": "/usr/bin/txlog",
-      "args": ["mcp", "serve", "--config", "/etc/txlog.yaml"]
-    }
-  }
-}
-```
-
-### Gemini CLI Configuration
-
-Add the following to your `settings.json`:
-
-```json
-{
-  "mcpServers": {
-    "txlog": {
-      "command": "/usr/bin/txlog",
-      "args": ["mcp", "serve", "--config", "/etc/txlog.yaml"]
-    }
-  }
-}
-```
-
-### Example Queries
-
-Once configured, you can ask Claude or Gemini questions like:
-
-- "How many servers are in my datacenter?"
-- "Which servers need to be restarted?"
-- "Show me the last 10 transactions on server-01"
-- "Which servers have openssl installed?"
-- "Generate an executive report for December 2024"
-- "Create a monthly management report for November 2024"
-
-### Generating Executive Reports
-
-The MCP server provides the `generate_executive_report` tool that creates monthly
-management reports about package updates. The tool automatically fetches data from
-the server and returns instructions for generating a professional report.
-
-**Required parameters:**
-
-- `month`: The month (1-12) for the report
-- `year`: The year (e.g., 2024) for the report
-
-**Example usage:**
-
-Simply ask in natural language:
-
-> "Generate an executive report for December 2024."
-
-or
-
-> "Create a monthly management report about package updates in November 2024."
-
-**The report will include:**
-
-- Most critical and high-impact updates (security/kernel packages)
-- Percentage of servers impacted by major updates
-- Patterns and observations for management
-- CVE research with Red Hat Enterprise Linux errata references
-
-### Available Prompts
-
-The MCP server also provides prompts for detailed report generation:
-
-| Prompt | Description | Required Arguments |
-| ------ | ----------- | ------------------ |
-| `infrastructure_report` | Generate a complete infrastructure report | None |
-| `security_audit` | Perform a security audit focused on packages | `package` (optional) |
-| `troubleshoot_asset` | Troubleshooting guide for a specific server | `hostname` |
-| `compliance_check` | Verify infrastructure compliance | None |
-| `executive_report` | Generate a monthly management report | `month`, `year` |
 
 ## Environment Variables
 
 ### NO_COLOR
 
-All txlog commands respect the `NO_COLOR` environment variable as defined by
-[no-color.org](https://no-color.org). When `NO_COLOR` is set to any value (even
-an empty string), the agent will disable colored output and emoji icons,
-producing plain text output suitable for logging or automated processing.
-
-Example usage:
+All `txlog` commands obey the `NO_COLOR` environment variable, as
+[no-color.org](https://no-color.org) defines it. If `NO_COLOR` has a value that
+is not empty, the agent does not show colors. The symbols in the output (for
+example `✓` and `⚠`) stay.
 
 ```bash
-# Disable colors and emojis
-NO_COLOR=1 txlog build
-NO_COLOR=1 txlog verify
-NO_COLOR=1 txlog version
+sudo NO_COLOR=1 txlog build
 ```
 
-This is particularly useful when:
+Put the variable after `sudo`, because `sudo` removes the variables of the user.
 
-- Running commands in CI/CD pipelines
-- Logging output to files
-- Using terminals that don't support colors
-- Processing output with automated tools
+The agent also does not show colors if the output does not go to a terminal
+(for example, in a CI/CD pipeline or a log file).
 
 ## 🪴 Project Activity
 
@@ -271,9 +161,9 @@ This is particularly useful when:
 
 ## Development
 
-To make changes on this project, you need:
+To change this project, install these tools.
 
-### Golang
+### Go
 
 ```bash
 wget https://go.dev/dl/go1.27.4.linux-amd64.tar.gz
@@ -286,7 +176,7 @@ rm go1.27.4.linux-amd64.tar.gz
 
 ### nFPM
 
-nFPM is published in the GoReleaser repository.
+The GoReleaser repository contains nFPM.
 
 ```bash
 echo '[goreleaser]
@@ -306,25 +196,23 @@ sudo mv pandoc-3.10.2/bin/pandoc /usr/bin/pandoc
 rm -rf pandoc-*
 ```
 
-### Development commands
+### Development Commands
 
-The `Makefile` contains all the necessary commands for development. You can run
-`make` to view all options.
+The `Makefile` contains the development commands. Run `make` to show all
+options.
 
-To create the binary and distribute
-
-- `make clean`: remove compiled binaries and packages
-- `make build`: build a production-ready binary on `./bin` directory
-- `make man`: compile the `man txlog` manpage
-- `make rpm`: create new `.rpm` package
+- `make clean`: Remove the compiled binaries and packages.
+- `make build`: Build a production binary in the `./bin` directory.
+- `make man`: Compile the `txlog` manual page.
+- `make rpm`: Create an `.rpm` package.
 
 ## Contributing
 
-1. Fork it (<https://github.com/txlog/agent/fork>)
-2. Create your feature branch (`git checkout -b my-new-feature`)
-3. Commit your changes (`git commit -am 'Add some feature'`)
-4. Push to the branch (`git push origin my-new-feature`)
-5. Create a new Pull Request
+1. Fork the repository (<https://github.com/txlog/agent/fork>).
+2. Create a feature branch (`git checkout -b my-new-feature`).
+3. Commit your changes (`git commit -am 'Add some feature'`).
+4. Push the branch (`git push origin my-new-feature`).
+5. Create a pull request.
 
 ## License
 
