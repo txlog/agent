@@ -18,11 +18,13 @@ type verificationResult struct {
 	MissingOnServer         []int
 	WithMissingItems        []int
 	WithExtraItems          []int
-	FullyVerified           int
+	// Stored transactions whose items could not be compared.
+	Unverified    []int
+	FullyVerified int
 }
 
 func (r *verificationResult) ok() bool {
-	return len(r.MissingOnServer) == 0 && len(r.WithMissingItems) == 0 && len(r.WithExtraItems) == 0
+	return len(r.MissingOnServer) == 0 && len(r.WithMissingItems) == 0 && len(r.WithExtraItems) == 0 && len(r.Unverified) == 0
 }
 
 var verifyCmd = &cobra.Command{
@@ -94,12 +96,14 @@ func verifyDataIntegrity(h host.Identity) (*verificationResult, error) {
 		id := entry.ID
 		local, err := dnf.Info(entry)
 		if err != nil {
-			color.Yellow("  ⚠ Warning: Could not get local details for transaction #%d: %v", id, err)
+			result.Unverified = append(result.Unverified, id)
+			color.Red("  ✗ Could not get local details for transaction #%d: %v", id, err)
 			continue
 		}
 		serverItems, err := api.TransactionItems(h, id)
 		if err != nil {
-			color.Yellow("  ⚠ Warning: Could not get server details for transaction #%d: %v", id, err)
+			result.Unverified = append(result.Unverified, id)
+			color.Red("  ✗ Could not get server details for transaction #%d: %v", id, err)
 			continue
 		}
 
@@ -180,6 +184,7 @@ func printverificationResults(result *verificationResult) {
 	printCount("Missing on server:", len(result.MissingOnServer), color.RedString)
 	printCount("With missing items:", len(result.WithMissingItems), color.RedString)
 	printCount("With extra items:", len(result.WithExtraItems), color.YellowString)
+	printCount("Could not verify:", len(result.Unverified), color.RedString)
 
 	fmt.Fprintln(os.Stdout, strings.Repeat("=", 60))
 
@@ -196,6 +201,9 @@ func printverificationResults(result *verificationResult) {
 		if len(result.WithMissingItems) > 0 || len(result.WithExtraItems) > 0 {
 			fmt.Fprintln(os.Stdout, "  • Run 'txlog build --force' to overwrite the stored items")
 			fmt.Fprintf(os.Stdout, "    (requires Txlog Server %s or later)\n", server.MinVersionReplace)
+		}
+		if len(result.Unverified) > 0 {
+			fmt.Fprintln(os.Stdout, "  • Check the errors above and run 'txlog verify' again")
 		}
 	}
 	fmt.Fprintln(os.Stdout)

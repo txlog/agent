@@ -173,11 +173,14 @@ After running `txlog verify`, the fix depends on which issue was reported:
   already stored, so a regular build skips them; only a forced build overwrites
   the item list. This is what an agent upgrade that changed how package names
   are parsed leaves behind.
+* **Could not verify**: the local or server details of a transaction could not
+  be read. Check the error printed for it and run `txlog verify` again.
 
 **Exit Codes:**
 
 - **0**: Verification successful, all data is intact
-- **1**: Verification failed, issues detected or errors occurred
+- **1**: Verification failed, issues detected, a transaction could not be
+  verified, or errors occurred
 
 **Example usage:**
 

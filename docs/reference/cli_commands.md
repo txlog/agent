@@ -59,7 +59,7 @@ txlog verify [flags]
 | Code | Description |
 | :--- | :--- |
 | `0` | Success. Data is fully synchronized and verified. |
-| `1` | Failure. Integrity issues detected (missing transactions,<br>extra items, missing items) or execution error. |
+| `1` | Failure. Integrity issues detected (missing transactions,<br>extra items, missing items), a transaction that could not<br>be verified, or execution error. |
 
 ### `txlog version`
 
