@@ -2,6 +2,8 @@
 package dnf
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -60,14 +62,14 @@ var (
 
 // command runs dnf in the C locale: its output is parsed by its English
 // labels and dates.
-func command(args ...string) *exec.Cmd {
-	cmd := exec.Command("dnf", args...)
+func command(ctx context.Context, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, "dnf", args...)
 	cmd.Env = append(os.Environ(), "LC_ALL=C")
 	return cmd
 }
 
 func run(args ...string) (string, error) {
-	out, err := command(args...).Output()
+	out, err := command(context.Background(), args...).Output()
 	return string(out), err
 }
 
@@ -196,7 +198,7 @@ func splitNEVRA(nevra string) (name, version, release, epoch, arch string) {
 // the exit status is 1 both when a reboot is needed and when the plugin is
 // missing.
 func NeedsRestarting() (bool, string, error) {
-	out, _ := command("needs-restarting", "-r").CombinedOutput()
+	out, _ := command(context.Background(), "needs-restarting", "-r").CombinedOutput()
 	output := string(out)
 	switch {
 	case strings.Contains(output, "Reboot is required"):
@@ -205,4 +207,16 @@ func NeedsRestarting() (bool, string, error) {
 		return false, output, nil
 	}
 	return false, "", fmt.Errorf("needs-restarting gave no answer: %s", strings.TrimSpace(output))
+}
+
+// UpdateAvailableFrom reports whether repo, refreshed and queried alone,
+// offers an update to pkg.
+func UpdateAvailableFrom(repo, pkg string) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	err := command(ctx, "check-update", pkg, "--disablerepo=*", "--enablerepo="+repo, "--refresh").Run()
+	// check-update exits 100 when updates are available.
+	exitErr, ok := errors.AsType[*exec.ExitError](err)
+	return ok && exitErr.ExitCode() == 100
 }

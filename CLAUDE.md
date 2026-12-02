@@ -44,6 +44,4 @@ Dependencies point one way: `host` and `dnf` <- `server` <- `cmd`.
 - Parsers are tested on real command output (`dnf/dnf_test.go`); the server
   client against `httptest` (`server/server_test.go`), including the JSON
   contract.
-- `cmd/version.go` runs `dnf check-update` directly, on purpose: it pairs with
-  the `sudo dnf update txlog` hint printed next to it.
 - Markdown must pass markdownlint; follow `.editorconfig`.

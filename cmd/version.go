@@ -1,10 +1,7 @@
 package cmd
 
 import (
-	"context"
-	"errors"
 	"fmt"
-	"os/exec"
 	"strings"
 	"time"
 
@@ -12,6 +9,7 @@ import (
 	"github.com/fatih/color"
 	"github.com/go-resty/resty/v2"
 	"github.com/spf13/cobra"
+	"github.com/txlog/agent/dnf"
 )
 
 var agentVersion = "0-dev"
@@ -39,7 +37,7 @@ var versionCmd = &cobra.Command{
 				fmt.Printf("   Latest version: %s\n", color.GreenString(latest))
 				fmt.Printf("   Current version: %s\n", color.RedString("v"+agentVersion))
 				fmt.Println()
-				if repositoryHasUpdate() {
+				if dnf.UpdateAvailableFrom("rpm.rda.run", "txlog") {
 					fmt.Printf("   Update: sudo dnf update txlog\n")
 				} else {
 					fmt.Printf("   Download: %s\n", color.CyanString("https://txlog.rda.run/agent/latest"))
@@ -81,16 +79,4 @@ func updateAvailable(currentStr, latestStr string) (bool, error) {
 		return false, fmt.Errorf("invalid latest version: %w", err)
 	}
 	return latest.GreaterThan(current), nil
-}
-
-// repositoryHasUpdate reports whether the txlog repository, refreshed and
-// queried alone, offers an update to the txlog package.
-func repositoryHasUpdate() bool {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-
-	err := exec.CommandContext(ctx, "dnf", "check-update", "txlog", "--disablerepo=*", "--enablerepo=rpm.rda.run", "--refresh").Run()
-	// check-update exits 100 when updates are available.
-	exitErr, ok := errors.AsType[*exec.ExitError](err)
-	return ok && exitErr.ExitCode() == 100
 }
