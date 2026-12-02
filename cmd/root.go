@@ -4,13 +4,20 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/fatih/color"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
+	"github.com/txlog/agent/host"
+	"github.com/txlog/agent/server"
 )
 
-var cfgFile string
+var (
+	cfgFile string
+	// Set by initConfig, before any command runs.
+	api          *server.Client
+	checkVersion bool
+)
 
-// rootCmd represents the base command when called without any subcommands
 var rootCmd = &cobra.Command{
 	Use: "txlog",
 	CompletionOptions: cobra.CompletionOptions{
@@ -18,35 +25,26 @@ var rootCmd = &cobra.Command{
 	},
 }
 
-// Execute adds all child commands to the root command and sets flags appropriately.
-// This is called by main.main(). It only needs to happen once to the rootCmd.
 func Execute() {
-	err := rootCmd.Execute()
-	if err != nil {
+	if err := rootCmd.Execute(); err != nil {
 		os.Exit(1)
 	}
 }
 
-// init define your flags and configuration settings.
 func init() {
-	// Cobra supports persistent flags, which, if defined here,
-	// will be global for your application.
 	cobra.OnInitialize(initConfig)
 	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default is /etc/txlog.yaml)")
-	viper.BindPFlag("config", rootCmd.PersistentFlags().Lookup("config"))
 }
 
-// initConfig reads in config file and ENV variables if set.
 func initConfig() {
 	if cfgFile != "" {
-		// Use config file from the flag.
 		viper.SetConfigFile(cfgFile)
 	} else {
-		// Search config in /etc directory with name ".txlog.yaml"
 		viper.AddConfigPath("/etc")
 		viper.SetConfigType("yaml")
 		viper.SetConfigName("txlog")
 	}
+	viper.SetDefault("agent.check_version", true)
 
 	if err := viper.ReadInConfig(); err != nil {
 		fmt.Fprintln(os.Stderr, "Error reading config file:", err.Error())
@@ -58,11 +56,29 @@ func initConfig() {
 		os.Exit(1)
 	}
 
-	// If API key is configured, validate server version compatibility
-	if viper.IsSet("server.api_key") && viper.GetString("server.api_key") != "" {
-		if err := ValidateServerVersionForAPIKey(); err != nil {
+	checkVersion = viper.GetBool("agent.check_version")
+	auth := server.Auth{
+		APIKey:   viper.GetString("server.api_key"),
+		Username: viper.GetString("server.username"),
+		Password: viper.GetString("server.password"),
+	}
+	api = server.New(viper.GetString("server.url"), auth)
+
+	if auth.APIKey != "" {
+		if err := api.RequireVersion(server.MinVersionAPIKey); err != nil {
 			fmt.Fprintln(os.Stderr, "API key compatibility error:", err.Error())
+			fmt.Fprintln(os.Stderr, "Upgrade the server or use basic authentication instead.")
 			os.Exit(1)
 		}
 	}
+}
+
+// identify returns the identity of this host, or exits.
+func identify() host.Identity {
+	h, err := host.Identify()
+	if err != nil {
+		color.Red("✗ Error identifying host: %v", err)
+		os.Exit(1)
+	}
+	return h
 }

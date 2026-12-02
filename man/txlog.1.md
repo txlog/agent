@@ -51,7 +51,7 @@ system performance while ensuring accurate and timely data collection.
 server is missing, asking the server to overwrite what it already stores. Use it
 to repair a host whose data was recorded by an older agent, without deleting the
 host from the server first. Requires Txlog Server 1.38.0 or later; against an
-older server the transactions are re-sent and silently ignored.
+older server it is ignored with a warning and only missing transactions are sent.
 
 **--help**
 : help for txlog. Use "txlog [command] --help" for more information about a command

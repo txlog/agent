@@ -3,44 +3,26 @@ package cmd
 import (
 	"fmt"
 	"os"
-	"os/exec"
-	"regexp"
-	"strconv"
 	"strings"
 
 	"github.com/fatih/color"
 	"github.com/spf13/cobra"
-	"github.com/txlog/agent/util"
+	"github.com/txlog/agent/dnf"
+	"github.com/txlog/agent/host"
+	"github.com/txlog/agent/server"
 )
 
-// Pre-compiled regex for parsing local DNF history output
-var reLocalTransactionID = regexp.MustCompile(`^\s*(\d+)\s*\|`)
-
-// ServerTransaction represents a transaction as stored on the server
-type ServerTransaction struct {
-	TransactionID   string    `json:"transaction_id"`
-	Hostname        string    `json:"hostname"`
-	BeginTime       string    `json:"begin_time"`
-	EndTime         string    `json:"end_time"`
-	Actions         string    `json:"actions"`
-	Altered         string    `json:"altered"`
-	User            string    `json:"user"`
-	ReturnCode      string    `json:"return_code"`
-	ReleaseVersion  string    `json:"release_version"`
-	CommandLine     string    `json:"command_line"`
-	Comment         string    `json:"comment"`
-	ScriptletOutput string    `json:"scriptlet_output"`
-	Items           []Package `json:"items"`
-}
-
-// VerificationResult holds the results of the verification process
-type VerificationResult struct {
+type verificationResult struct {
 	TotalLocalTransactions  int
 	TotalServerTransactions int
-	MissingOnServer         []string
-	WithMissingItems        []string
-	WithExtraItems          []string
+	MissingOnServer         []int
+	WithMissingItems        []int
+	WithExtraItems          []int
 	FullyVerified           int
+}
+
+func (r *verificationResult) ok() bool {
+	return len(r.MissingOnServer) == 0 && len(r.WithMissingItems) == 0 && len(r.WithExtraItems) == 0
 }
 
 var verifyCmd = &cobra.Command{
@@ -52,31 +34,18 @@ replicated to the server. It checks:
   - Transactions that exist locally but not on the server
   - Transaction items (packages) that may be missing or different on the server`,
 	Run: func(cmd *cobra.Command, args []string) {
-		machineId, err := util.GetMachineId()
-		if err != nil {
-			color.Red("Error getting machine ID: %v", err)
-			os.Exit(1)
-		}
+		h := identify()
+		fmt.Fprintf(os.Stdout, "Verifying data integrity for %s\n", color.CyanString(h.Hostname))
+		fmt.Fprintf(os.Stdout, "Machine ID: %s\n\n", color.CyanString(h.MachineID))
 
-		hostname, err := util.GetHostname()
-		if err != nil {
-			color.Red("Error getting hostname: %v", err)
-			os.Exit(1)
-		}
-
-		fmt.Fprintf(os.Stdout, "Verifying data integrity for %s\n", color.CyanString(hostname))
-		fmt.Fprintf(os.Stdout, "Machine ID: %s\n\n", color.CyanString(machineId))
-
-		result, err := verifyDataIntegrity(machineId, hostname)
+		result, err := verifyDataIntegrity(h)
 		if err != nil {
 			color.Red("Error during verification: %v", err)
 			os.Exit(1)
 		}
 
-		printVerificationResults(result)
-
-		// Exit with error code if there are any issues
-		if len(result.MissingOnServer) > 0 || len(result.WithMissingItems) > 0 || len(result.WithExtraItems) > 0 {
+		printverificationResults(result)
+		if !result.ok() {
 			os.Exit(1)
 		}
 	},
@@ -86,107 +55,75 @@ func init() {
 	rootCmd.AddCommand(verifyCmd)
 }
 
-// verifyDataIntegrity performs the complete data integrity verification
-func verifyDataIntegrity(machineId, hostname string) (*VerificationResult, error) {
-	result := &VerificationResult{
-		MissingOnServer:  make([]string, 0),
-		WithMissingItems: make([]string, 0),
-		WithExtraItems:   make([]string, 0),
-	}
+func verifyDataIntegrity(h host.Identity) (*verificationResult, error) {
+	result := &verificationResult{}
 
-	// Get local transactions
 	fmt.Fprintf(os.Stdout, "Reading local transaction history...\n")
-	localTransactions, err := getLocalTransactionIDs()
+	entries, err := dnf.History()
 	if err != nil {
 		return nil, fmt.Errorf("error reading local transactions: %w", err)
 	}
-	result.TotalLocalTransactions = len(localTransactions)
-	fmt.Fprintf(os.Stdout, "Found %s local transactions\n", color.YellowString("%d", len(localTransactions)))
+	result.TotalLocalTransactions = len(entries)
+	fmt.Fprintf(os.Stdout, "Found %s local transactions\n", color.YellowString("%d", len(entries)))
 
-	// Get server transactions
 	fmt.Fprintf(os.Stdout, "Retrieving server transactions...\n")
-	serverTransactionIDs, err := getSavedTransactions(machineId, hostname)
+	onServer, err := api.SavedTransactions(h)
 	if err != nil {
 		return nil, fmt.Errorf("error retrieving server transactions: %w", err)
 	}
-	result.TotalServerTransactions = len(serverTransactionIDs)
-	fmt.Fprintf(os.Stdout, "Found %s transactions on server\n\n", color.YellowString("%d", len(serverTransactionIDs)))
+	result.TotalServerTransactions = len(onServer)
+	fmt.Fprintf(os.Stdout, "Found %s transactions on server\n\n", color.YellowString("%d", len(onServer)))
 
-	// Convert server IDs to map for quick lookup
-	serverTransactionsMap := make(map[int]struct{}, len(serverTransactionIDs))
-	for _, id := range serverTransactionIDs {
-		serverTransactionsMap[id] = struct{}{}
-	}
-
-	// Check for missing transactions on server
 	fmt.Fprintf(os.Stdout, "Checking for missing transactions...\n")
-	for _, localID := range localTransactions {
-		if _, exists := serverTransactionsMap[localID]; !exists {
-			result.MissingOnServer = append(result.MissingOnServer, fmt.Sprintf("%d", localID))
-			color.Red("  ✗ Transaction #%d exists locally but not on server", localID)
+	var stored []dnf.Entry
+	for _, entry := range entries {
+		if onServer[entry.ID] {
+			stored = append(stored, entry)
+			continue
 		}
+		result.MissingOnServer = append(result.MissingOnServer, entry.ID)
+		color.Red("  ✗ Transaction #%d exists locally but not on server", entry.ID)
 	}
-
 	if len(result.MissingOnServer) == 0 {
 		color.Green("  ✓ All local transactions exist on server")
 	}
 	fmt.Fprintln(os.Stdout)
 
-	// Build a set for O(1) lookup of local transaction IDs
-	localTransactionSet := make(map[int]struct{}, len(localTransactions))
-	for _, id := range localTransactions {
-		localTransactionSet[id] = struct{}{}
-	}
-
-	// Check transaction items for each transaction on server
 	fmt.Fprintf(os.Stdout, "Verifying transaction items integrity...\n")
-	intersectionCount := 0
-	for _, serverID := range serverTransactionIDs {
-		// Skip verification if transaction doesn't exist locally
-		if _, found := localTransactionSet[serverID]; !found {
-			continue
-		}
-		intersectionCount++
-
-		// Get local transaction details
-		localDetails, err := getTransactionItems(fmt.Sprintf("%d", serverID))
+	for _, entry := range stored {
+		id := entry.ID
+		local, err := dnf.Info(entry)
 		if err != nil {
-			color.Yellow("  ⚠ Warning: Could not get local details for transaction #%d: %v", serverID, err)
+			color.Yellow("  ⚠ Warning: Could not get local details for transaction #%d: %v", id, err)
 			continue
 		}
-
-		// Get server transaction details using the /v1/items endpoint
-		serverDetails, err := getServerTransactionItems(machineId, fmt.Sprintf("%d", serverID))
+		serverItems, err := api.TransactionItems(h, id)
 		if err != nil {
-			color.Yellow("  ⚠ Warning: Could not get server details for transaction #%d: %v", serverID, err)
+			color.Yellow("  ⚠ Warning: Could not get server details for transaction #%d: %v", id, err)
 			continue
 		}
 
-		// Compare items
-		missing, extra := compareTransactionItems(localDetails.PackagesAltered, serverDetails.Items)
-
+		missing, extra := compareTransactionItems(local.Packages, serverItems)
 		if len(missing) > 0 {
-			result.WithMissingItems = append(result.WithMissingItems, fmt.Sprintf("%d", serverID))
-			color.Red("  ✗ Transaction #%d is missing %d package(s) on server", serverID, len(missing))
+			result.WithMissingItems = append(result.WithMissingItems, id)
+			color.Red("  ✗ Transaction #%d is missing %d package(s) on server", id, len(missing))
 			for _, pkg := range missing {
 				fmt.Fprintf(os.Stdout, "    - %s %s-%s.%s (%s)\n", pkg.Action, pkg.Name, pkg.Version, pkg.Arch, pkg.Repo)
 			}
 		}
-
 		if len(extra) > 0 {
-			result.WithExtraItems = append(result.WithExtraItems, fmt.Sprintf("%d", serverID))
-			color.Yellow("  ⚠ Transaction #%d has %d extra package(s) on server", serverID, len(extra))
+			result.WithExtraItems = append(result.WithExtraItems, id)
+			color.Yellow("  ⚠ Transaction #%d has %d extra package(s) on server", id, len(extra))
 			for _, pkg := range extra {
 				fmt.Fprintf(os.Stdout, "    + %s %s-%s.%s (%s)\n", pkg.Action, pkg.Name, pkg.Version, pkg.Arch, pkg.Repo)
 			}
 		}
-
 		if len(missing) == 0 && len(extra) == 0 {
 			result.FullyVerified++
 		}
 	}
 
-	if result.FullyVerified == intersectionCount {
+	if result.FullyVerified == len(stored) {
 		color.Green("  ✓ All transaction items verified successfully")
 	}
 	fmt.Fprintln(os.Stdout)
@@ -194,98 +131,36 @@ func verifyDataIntegrity(machineId, hostname string) (*VerificationResult, error
 	return result, nil
 }
 
-// getLocalTransactionIDs retrieves all transaction IDs from local DNF history
-func getLocalTransactionIDs() ([]int, error) {
-	out, err := exec.Command(util.PackageBinary(), "history", "list").Output()
-	if err != nil {
-		return nil, err
-	}
-
-	output := string(out)
-	lines := strings.Split(output, "\n")
-	if len(lines) < 3 {
-		return nil, fmt.Errorf("unexpected dnf history output format")
-	}
-
-	// Skip header lines
-	lines = lines[2:]
-
-	transactionIDs := make([]int, 0)
-
-	for _, line := range lines {
-		if matches := reLocalTransactionID.FindStringSubmatch(line); len(matches) > 1 {
-			id, err := strconv.Atoi(strings.TrimSpace(matches[1]))
-			if err == nil {
-				transactionIDs = append(transactionIDs, id)
-			}
-		}
-	}
-
-	return transactionIDs, nil
-}
-
-// getServerTransactionItems retrieves detailed information about a specific transaction from the server
-// using the /v1/items endpoint
-func getServerTransactionItems(machineId, transactionID string) (*ServerTransaction, error) {
-	var transaction ServerTransaction
-	response, err := util.APIRequest().
-		SetQueryParam("machine_id", machineId).
-		SetQueryParam("transaction_id", transactionID).
-		SetResult(&transaction).
-		Get("/v1/items")
-
-	if err != nil {
-		return nil, err
-	}
-
-	if err := util.CheckStatus(response); err != nil {
-		return nil, err
-	}
-
-	return &transaction, nil
-}
-
-// compareTransactionItems compares local and server package lists
-// Returns: (missing packages, extra packages)
-func compareTransactionItems(localPackages, serverPackages []Package) ([]Package, []Package) {
-	missing := make([]Package, 0)
-	extra := make([]Package, 0)
-
-	key := func(pkg Package) string {
+// compareTransactionItems returns the local packages the server lacks and
+// the server packages missing locally.
+func compareTransactionItems(localPackages, serverPackages []dnf.Package) (missing, extra []dnf.Package) {
+	key := func(pkg dnf.Package) string {
 		return fmt.Sprintf("%s|%s|%s|%s|%s|%s|%s", pkg.Action, pkg.Name, pkg.Version, pkg.Release, pkg.Epoch, pkg.Arch, pkg.Repo)
 	}
 
-	serverPkgs := make(map[string]struct{}, len(serverPackages))
+	serverPkgs := make(map[string]bool, len(serverPackages))
 	for _, pkg := range serverPackages {
-		serverPkgs[key(pkg)] = struct{}{}
+		serverPkgs[key(pkg)] = true
+	}
+	localPkgs := make(map[string]bool, len(localPackages))
+	for _, pkg := range localPackages {
+		localPkgs[key(pkg)] = true
 	}
 
-	localPkgs := make(map[string]struct{}, len(localPackages))
 	for _, pkg := range localPackages {
-		localPkgs[key(pkg)] = struct{}{}
-	}
-
-	// In local but not on the server
-	for _, pkg := range localPackages {
-		if _, exists := serverPkgs[key(pkg)]; !exists {
+		if !serverPkgs[key(pkg)] {
 			missing = append(missing, pkg)
 		}
 	}
-
-	// On the server but not local
 	for _, pkg := range serverPackages {
-		if _, exists := localPkgs[key(pkg)]; !exists {
+		if !localPkgs[key(pkg)] {
 			extra = append(extra, pkg)
 		}
 	}
-
 	return missing, extra
 }
 
-// printVerificationResults prints a summary of the verification results
-func printVerificationResults(result *VerificationResult) {
-	// A zero count is good news and prints green; anything else uses the colour
-	// matching the severity of that row.
+func printverificationResults(result *verificationResult) {
 	printCount := func(label string, count int, highlight func(string, ...any) string) {
 		value := color.GreenString("0")
 		if count > 0 {
@@ -308,7 +183,7 @@ func printVerificationResults(result *VerificationResult) {
 
 	fmt.Fprintln(os.Stdout, strings.Repeat("=", 60))
 
-	if len(result.MissingOnServer) == 0 && len(result.WithMissingItems) == 0 && len(result.WithExtraItems) == 0 {
+	if result.ok() {
 		color.Green("\n✓ Data integrity verified successfully!")
 		fmt.Fprintln(os.Stdout, "All local transactions and items are properly replicated on the server.")
 	} else {
@@ -320,7 +195,7 @@ func printVerificationResults(result *VerificationResult) {
 		// Items that differ are already stored, so a plain build would skip them.
 		if len(result.WithMissingItems) > 0 || len(result.WithExtraItems) > 0 {
 			fmt.Fprintln(os.Stdout, "  • Run 'txlog build --force' to overwrite the stored items")
-			fmt.Fprintln(os.Stdout, "    (requires Txlog Server 1.38.0 or later)")
+			fmt.Fprintf(os.Stdout, "    (requires Txlog Server %s or later)\n", server.MinVersionReplace)
 		}
 	}
 	fmt.Fprintln(os.Stdout)
