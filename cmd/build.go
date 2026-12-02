@@ -29,16 +29,16 @@ recorded by an older agent is repaired without deleting its data.`,
 		fmt.Fprintf(os.Stdout, "🔍 Compiling host identification for %s\n", color.CyanString(h.Hostname))
 		fmt.Fprintf(os.Stdout, "   Machine ID: %s\n\n", color.CyanString(h.MachineID))
 
-		fail := func(what string, err error) {
+		fail := func(what string, err error, processed, sent int) {
 			color.Red("✗ Error %s: %v", what, err)
-			saveExecution(h, server.Execution{Details: err.Error()})
+			saveExecution(h, server.Execution{Details: err.Error(), Processed: processed, Sent: sent})
 			os.Exit(1)
 		}
 
 		fmt.Fprintf(os.Stdout, "📥 Retrieving saved transactions...\n")
 		saved, err := api.SavedTransactions(h)
 		if err != nil {
-			fail("retrieving saved transactions", err)
+			fail("retrieving saved transactions", err, 0, 0)
 		}
 		fmt.Fprintf(os.Stdout, "   Found %s saved transactions on server\n\n", color.YellowString("%d", len(saved)))
 
@@ -53,7 +53,7 @@ recorded by an older agent is repaired without deleting its data.`,
 		fmt.Fprintf(os.Stdout, "⚙️  Compiling transaction data...\n")
 		processed, sent, err := sendTransactions(h, saved, force)
 		if err != nil {
-			fail("retrieving transactions", err)
+			fail("retrieving transactions", err, processed, sent)
 		}
 		saveExecution(h, server.Execution{Success: true, Processed: processed, Sent: sent})
 
@@ -77,7 +77,8 @@ func init() {
 }
 
 // sendTransactions sends every transaction in the local history the server
-// does not have, or every one of them when force is set.
+// does not have, or every one of them when force is set. On error it returns
+// the counts so far.
 func sendTransactions(h host.Identity, saved map[int]bool, force bool) (processed, sent int, err error) {
 	entries, err := dnf.History()
 	if err != nil {
@@ -85,25 +86,23 @@ func sendTransactions(h host.Identity, saved map[int]bool, force bool) (processe
 	}
 
 	for _, entry := range entries {
+		if !saved[entry.ID] || force {
+			transaction, err := dnf.Info(entry)
+			if err != nil {
+				return processed, sent, err
+			}
+			if err := api.SendTransaction(h, transaction); err != nil {
+				return processed, sent, err
+			}
+
+			sent++
+			if saved[entry.ID] {
+				color.Green("   ✓ Transaction #%d replaced successfully", entry.ID)
+			} else {
+				color.Green("   ✓ Transaction #%d sent successfully", entry.ID)
+			}
+		}
 		processed++
-		if saved[entry.ID] && !force {
-			continue
-		}
-
-		transaction, err := dnf.Info(entry)
-		if err != nil {
-			return 0, 0, err
-		}
-		if err := api.SendTransaction(h, transaction); err != nil {
-			return 0, 0, err
-		}
-
-		sent++
-		if saved[entry.ID] {
-			color.Green("   ✓ Transaction #%d replaced successfully", entry.ID)
-		} else {
-			color.Green("   ✓ Transaction #%d sent successfully", entry.ID)
-		}
 	}
 	return processed, sent, nil
 }
