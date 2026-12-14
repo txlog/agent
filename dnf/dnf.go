@@ -212,6 +212,13 @@ func NeedsRestarting() (bool, string, error) {
 // UpdateAvailableFrom reports whether repo, refreshed and queried alone,
 // offers an update to pkg.
 func UpdateAvailableFrom(repo, pkg string) bool {
+	validInput := regexp.MustCompile(`^[a-zA-Z0-9_\-\./]+$`)
+	if !validInput.MatchString(repo) {
+		return false
+	}
+	if !validInput.MatchString(pkg) {
+		return false
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
