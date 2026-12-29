@@ -22,8 +22,10 @@ make rpm      # nfpm is necessary
 go run main.go build --config /path/to/txlog.yaml
 ```
 
-The `.version` file is the only source of the version. The `nfpm.yaml` file is
-the only definition of the RPM package.
+The `.version` file is the only source of the version. The version format is
+CalVer, `YY.0M.PATCH`: the year, the month with two digits, and a patch number
+that starts at 0 each month (for example, `27.01.0`). Versions before 26.12.0
+use SemVer. The `nfpm.yaml` file is the only definition of the RPM package.
 
 ## Writing Rules
 

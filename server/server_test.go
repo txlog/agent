@@ -56,6 +56,7 @@ func TestRequireVersion(t *testing.T) {
 		"1.14.0":  true,
 		"1.14.1":  true,
 		"2.0.0":   true,
+		"27.01.0": true,
 		"1.13.99": false,
 		"1.0.0":   false,
 		"invalid": false,

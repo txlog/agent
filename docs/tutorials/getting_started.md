@@ -38,7 +38,7 @@ Before you start, make sure that you have:
 
     ```text
     ============================================================
-    📦 Txlog Agent:  v1.21.0
+    📦 Txlog Agent:  v26.12.0
     🖥️ Txlog Server: unknown
     ============================================================
     ```

@@ -9,8 +9,8 @@
     <strong>Track RPM transactions on your datacenter</strong>
   </p>
   <p align="center">
-    <a href="https://semver.org">
-      <img src="https://img.shields.io/badge/SemVer-2.0.0-22bfda.svg" alt="SemVer Format">
+    <a href="https://calver.org">
+      <img src="https://img.shields.io/badge/CalVer-YY.0M.PATCH-22bfda.svg" alt="CalVer Format">
     </a>
     <a href="https://github.com/txlog/.github/blob/main/profile/CODE_OF_CONDUCT.md">
       <img src="https://img.shields.io/badge/Contributor%20Covenant-2.1-4baaaa.svg" alt="Contributor Covenant">

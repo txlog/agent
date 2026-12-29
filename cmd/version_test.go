@@ -15,6 +15,10 @@ func TestUpdateAvailable(t *testing.T) {
 		{name: "current is newer", current: "1.9.2", latest: "v1.9.1"},
 		{name: "current is a newer dev build", current: "1.10.0-dev", latest: "v1.9.1"},
 		{name: "latest without v prefix", current: "1.9.0", latest: "1.9.1", expectUpdate: true},
+		{name: "semver to calver", current: "1.21.0", latest: "v26.12.0", expectUpdate: true},
+		{name: "calver new year", current: "26.12.1", latest: "v27.01.0", expectUpdate: true},
+		{name: "calver month 09 to 10", current: "27.09.1", latest: "v27.10.0", expectUpdate: true},
+		{name: "calver same version", current: "27.01.0", latest: "v27.01.0"},
 		{name: "invalid version", current: "invalid", latest: "v1.9.1", expectError: true},
 	}
 
