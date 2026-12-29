@@ -190,9 +190,9 @@ sudo dnf install -y nfpm
 ### Pandoc
 
 ```bash
-wget https://github.com/jgm/pandoc/releases/download/3.10.2/pandoc-3.10.2-linux-amd64.tar.gz
-tar zxvf pandoc-3.10.2-linux-amd64.tar.gz
-sudo mv pandoc-3.10.2/bin/pandoc /usr/bin/pandoc
+wget https://github.com/jgm/pandoc/releases/download/3.15/pandoc-3.15-linux-amd64.tar.gz
+tar zxvf pandoc-3.15-linux-amd64.tar.gz
+sudo mv pandoc-3.15/bin/pandoc /usr/bin/pandoc
 rm -rf pandoc-*
 ```
 
